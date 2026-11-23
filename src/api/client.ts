@@ -150,16 +150,6 @@ export function normalizeClusterResourcesResponse(data: unknown): KubernetesReso
 }
 
 class ApiClient {
-  private localSessionToken: string | null = null;
-
-  public setSessionToken(token: string | null): void {
-    this.localSessionToken = token;
-  }
-
-  public getSessionToken(): string | null {
-    return this.localSessionToken;
-  }
-
   private async getHeaders(): Promise<HeadersInit> {
     // If auth state is still resolving on initial page load, wait for Firebase to finish
     if (!auth.currentUser && typeof (auth as any).authStateReady === 'function') {
@@ -179,11 +169,8 @@ class ApiClient {
       headers['x-org-id'] = savedOrg;
     }
 
-    // Attach local session token if available
-    if (this.localSessionToken) {
-      headers['Authorization'] = `Bearer ${this.localSessionToken}`;
-    } else if (auth.currentUser) {
-      // Attach real Firebase ID token
+    // Attach real Firebase ID token
+    if (auth.currentUser) {
       try {
         const idToken = await auth.currentUser.getIdToken();
         headers['Authorization'] = `Bearer ${idToken}`;
@@ -207,7 +194,7 @@ class ApiClient {
 
     let res: Response;
     try {
-      res = await fetch(url, { credentials: 'include', ...options, headers });
+      res = await fetch(url, { ...options, headers });
     } catch (netErr: any) {
       throw new Error(`Network connection error: ${netErr?.message || 'Failed to communicate with SkyOps server'}`);
     }
@@ -300,34 +287,6 @@ class ApiClient {
     }
 
     return (data ?? {}) as T;
-  }
-
-  public async get<T>(url: string): Promise<T> {
-    return this.request<T>(url, { method: 'GET' });
-  }
-
-  public async post<T>(url: string, body?: any): Promise<T> {
-    return this.request<T>(url, {
-      method: 'POST',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined
-    });
-  }
-
-  public async put<T>(url: string, body?: any): Promise<T> {
-    return this.request<T>(url, {
-      method: 'PUT',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined
-    });
-  }
-
-  public async delete<T>(url: string, body?: any): Promise<T> {
-    return this.request<T>(url, {
-      method: 'DELETE',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined
-    });
   }
 
   // --- Auth & Session ---
@@ -1956,43 +1915,6 @@ class ApiClient {
   // ==========================================
   async getRoleCapabilities(): Promise<{ capabilities: RoleCapabilitySummary[] }> {
     return this.request('/api/v1/auth/roles/capabilities');
-  }
-
-  // ==========================================
-  // SELF-HOSTED LOCAL AUTHENTICATION
-  // ==========================================
-  async getAuthStatus(): Promise<{ authProvider: 'local' | 'firebase'; deploymentMode: string; setupRequired: boolean; initialized: boolean }> {
-    return this.request('/api/v1/auth/status');
-  }
-
-  async setupInitialAdmin(data: { name: string; email: string; password: string; organizationName?: string }): Promise<any> {
-    const res = await this.request<any>('/api/v1/auth/setup', {
-      method: 'POST',
-      body: JSON.stringify(data)
-    });
-    if (res?.token) {
-      this.setSessionToken(res.token);
-    }
-    return res;
-  }
-
-  async localLogin(email: string, password: string): Promise<any> {
-    const res = await this.request<any>('/api/v1/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    });
-    if (res?.token) {
-      this.setSessionToken(res.token);
-    }
-    return res;
-  }
-
-  async localLogout(): Promise<any> {
-    const res = await this.request<any>('/api/v1/auth/logout', {
-      method: 'POST'
-    });
-    this.setSessionToken(null);
-    return res;
   }
 }
 

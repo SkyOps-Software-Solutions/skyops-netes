@@ -19,14 +19,9 @@ import cors from 'cors';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express, { NextFunction, Request, Response } from 'express';
-import cookieParser from 'cookie-parser';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
-import { localAuthRouter } from './server/auth/localAuth';
-import { licenseRouter } from './server/licensing/licenseRoutes';
-import { aiConfigRouter } from './server/ai/aiRoutes';
-import { updateRouter } from './server/updates/updateRoutes';
 import {
   AuthenticatedAgentRequest,
   AuthenticatedUserRequest,
@@ -141,15 +136,10 @@ app.use((req, res, next) => {
 });
 
 app.use(correlationIdMiddleware);
-app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use('/api/v1/auth', localAuthRouter);
 app.use(storageRouter);
 app.use('/api/v1/logs', logRouter);
-app.use('/api/v1/system', licenseRouter);
-app.use('/api/v1/system', aiConfigRouter);
-app.use('/api/v1/system', updateRouter);
 app.use(express.static(path.join(process.cwd(), 'public')));
 
 // Explicit brand logo and browser favicon endpoints

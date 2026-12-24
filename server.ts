@@ -31,6 +31,7 @@ import {
   requireRole,
   requireUserAuth
 } from './server/auth';
+import { localAuthRouter } from './server/auth/localAuth';
 import { config, isProduction } from './server/config';
 import { systemObservability } from './server/observability/metrics';
 import { auditService } from './server/audit';
@@ -58,6 +59,7 @@ import { getBillingConfig } from './server/billing/provider';
 import { PLANS, BILLING_INTERVALS, DEFAULT_TRIAL_DAYS } from './src/config/plans';
 import { storageRouter } from './server/storageRoutes';
 import { logRouter } from './server/logs/logRoutes';
+import { integrationRouter } from './server/integrations/integrationRoutes';
 import { logManager } from './server/logs/logManager';
 import { parseLogLines } from './server/logs';
 import { CostEngine } from './server/cost/costEngine';
@@ -138,8 +140,10 @@ app.use((req, res, next) => {
 app.use(correlationIdMiddleware);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use('/api/v1/auth', localAuthRouter);
 app.use(storageRouter);
 app.use('/api/v1/logs', logRouter);
+app.use(integrationRouter);
 app.use(express.static(path.join(process.cwd(), 'public')));
 
 // Explicit brand logo and browser favicon endpoints

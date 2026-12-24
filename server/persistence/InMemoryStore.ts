@@ -21,7 +21,12 @@ import {
   StoredArtifactFilters,
   StoredArtifactLifecycleStatus,
   StorageUsageSummary,
-  StorageCategory
+  StorageCategory,
+  IntegrationConnection,
+  IntegrationCredentialReference,
+  IntegrationSyncState,
+  IntegrationResource,
+  IntegrationResourceRelationship
 } from '../../src/types/index';
 import { LogQueryFilter, LogRecord } from '../../src/types/logs';
 import {
@@ -63,6 +68,11 @@ export class InMemoryStore implements IPersistenceStore {
   private usage: Map<string, OrgUsageSummary> = new Map(); // `${orgId}_${period}` -> Summary
   private processedWebhookIds: Set<string> = new Set();
   private storedArtifacts: Map<string, StoredArtifact> = new Map(); // artifactId -> StoredArtifact
+  private integrationConnections: Map<string, IntegrationConnection> = new Map();
+  private integrationCredentialRefs: Map<string, IntegrationCredentialReference> = new Map();
+  private integrationSyncStates: Map<string, IntegrationSyncState> = new Map();
+  private integrationResources: Map<string, IntegrationResource> = new Map();
+  private integrationRelationships: Map<string, IntegrationResourceRelationship> = new Map();
 
   public async init(): Promise<void> {
     // In-memory initialized cleanly
@@ -127,6 +137,21 @@ export class InMemoryStore implements IPersistenceStore {
   public async deleteOrganization(orgId: string): Promise<boolean> {
     const deleted = this.organizations.delete(orgId);
     this.members.delete(orgId);
+    for (const [id, conn] of this.integrationConnections.entries()) {
+      if (conn.orgId === orgId) this.integrationConnections.delete(id);
+    }
+    for (const [id, ref] of this.integrationCredentialRefs.entries()) {
+      if (ref.orgId === orgId) this.integrationCredentialRefs.delete(id);
+    }
+    for (const [id, st] of this.integrationSyncStates.entries()) {
+      if (st.orgId === orgId) this.integrationSyncStates.delete(id);
+    }
+    for (const [id, res] of this.integrationResources.entries()) {
+      if (res.orgId === orgId) this.integrationResources.delete(id);
+    }
+    for (const [id, rel] of this.integrationRelationships.entries()) {
+      if (rel.orgId === orgId) this.integrationRelationships.delete(id);
+    }
     return deleted;
   }
 
@@ -806,5 +831,101 @@ export class InMemoryStore implements IPersistenceStore {
     const deletedCount = list.length - kept.length;
     this.logs.set(orgId, kept);
     return deletedCount;
+  }
+
+  // --- Unified DevOps Integration Foundation ---
+  public async listIntegrationConnections(orgId: string): Promise<IntegrationConnection[]> {
+    return Array.from(this.integrationConnections.values())
+      .filter((c) => c.orgId === orgId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((c) => ({ ...c }));
+  }
+
+  public async getIntegrationConnection(connectionId: string, orgId?: string): Promise<IntegrationConnection | null> {
+    const conn = this.integrationConnections.get(connectionId);
+    if (!conn) return null;
+    if (orgId && conn.orgId !== orgId) return null;
+    return { ...conn };
+  }
+
+  public async saveIntegrationConnection(connection: IntegrationConnection): Promise<IntegrationConnection> {
+    const copy = { ...connection };
+    this.integrationConnections.set(connection.id, copy);
+    return { ...copy };
+  }
+
+  public async deleteIntegrationConnection(connectionId: string, orgId: string): Promise<boolean> {
+    const conn = this.integrationConnections.get(connectionId);
+    if (!conn || conn.orgId !== orgId) return false;
+    this.integrationConnections.delete(connectionId);
+    this.integrationSyncStates.delete(connectionId);
+    return true;
+  }
+
+  public async saveIntegrationCredentialRef(ref: IntegrationCredentialReference): Promise<IntegrationCredentialReference> {
+    const copy = { ...ref };
+    this.integrationCredentialRefs.set(ref.id, copy);
+    return { ...copy };
+  }
+
+  public async getIntegrationCredentialRef(credRefId: string, orgId?: string): Promise<IntegrationCredentialReference | null> {
+    const ref = this.integrationCredentialRefs.get(credRefId);
+    if (!ref) return null;
+    if (orgId && ref.orgId !== orgId) return null;
+    return { ...ref };
+  }
+
+  public async deleteIntegrationCredentialRef(credRefId: string, orgId: string): Promise<boolean> {
+    const ref = this.integrationCredentialRefs.get(credRefId);
+    if (!ref || ref.orgId !== orgId) return false;
+    return this.integrationCredentialRefs.delete(credRefId);
+  }
+
+  public async getIntegrationSyncState(connectionId: string, orgId?: string): Promise<IntegrationSyncState | null> {
+    const st = this.integrationSyncStates.get(connectionId);
+    if (!st) return null;
+    if (orgId && st.orgId !== orgId) return null;
+    return { ...st };
+  }
+
+  public async saveIntegrationSyncState(state: IntegrationSyncState): Promise<IntegrationSyncState> {
+    const copy = { ...state };
+    this.integrationSyncStates.set(state.connectionId, copy);
+    return { ...copy };
+  }
+
+  public async listIntegrationResources(orgId: string, connectionId?: string): Promise<IntegrationResource[]> {
+    return Array.from(this.integrationResources.values())
+      .filter((r) => r.orgId === orgId && (!connectionId || r.connectionId === connectionId))
+      .map((r) => ({ ...r }));
+  }
+
+  public async saveIntegrationResource(resource: IntegrationResource): Promise<IntegrationResource> {
+    const copy = { ...resource };
+    this.integrationResources.set(resource.id, copy);
+    return { ...copy };
+  }
+
+  public async deleteIntegrationResourcesForConnection(connectionId: string, orgId: string): Promise<number> {
+    let deleted = 0;
+    for (const [id, res] of this.integrationResources.entries()) {
+      if (res.orgId === orgId && res.connectionId === connectionId) {
+        this.integrationResources.delete(id);
+        deleted += 1;
+      }
+    }
+    return deleted;
+  }
+
+  public async listResourceRelationships(orgId: string): Promise<IntegrationResourceRelationship[]> {
+    return Array.from(this.integrationRelationships.values())
+      .filter((r) => r.orgId === orgId)
+      .map((r) => ({ ...r }));
+  }
+
+  public async saveResourceRelationship(rel: IntegrationResourceRelationship): Promise<IntegrationResourceRelationship> {
+    const copy = { ...rel };
+    this.integrationRelationships.set(rel.id, copy);
+    return { ...copy };
   }
 }

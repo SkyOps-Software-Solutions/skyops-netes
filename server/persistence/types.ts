@@ -21,7 +21,12 @@ import {
   StoredArtifact,
   StoredArtifactFilters,
   StoredArtifactLifecycleStatus,
-  StorageUsageSummary
+  StorageUsageSummary,
+  IntegrationConnection,
+  IntegrationCredentialReference,
+  IntegrationSyncState,
+  IntegrationResource,
+  IntegrationResourceRelationship
 } from '../../src/types/index';
 import { LogQueryFilter, LogRecord } from '../../src/types/logs';
 import {
@@ -51,7 +56,7 @@ export interface ClusterResourcesRecord {
 }
 
 export interface IPersistenceStore {
-  readonly providerName: 'firestore' | 'memory';
+  readonly providerName: 'firestore' | 'memory' | 'postgres';
 
   // --- Initialization & Health ---
   init(): Promise<void>;
@@ -62,6 +67,10 @@ export interface IPersistenceStore {
   getUser(userId: string): Promise<User | null>;
   upsertUser(user: User): Promise<User>;
   listUsers(): Promise<User[]>;
+  countUsers?(): Promise<number>;
+  countAdmins?(): Promise<number>;
+  saveLocalCredential?(userId: string, passwordHash: string, algorithm?: string): Promise<void>;
+  getLocalCredential?(userId: string): Promise<{ passwordHash: string; algorithm?: string } | null>;
 
   // --- User Notification Settings ---
   getUserNotificationSettings(userId: string): Promise<UserNotificationSettings | null>;
@@ -189,4 +198,24 @@ export interface IPersistenceStore {
   queryLogRecords(orgId: string, filter: LogQueryFilter): Promise<{ records: LogRecord[]; totalMatches: number }>;
   getLogRecordCount(orgId: string, clusterId?: string): Promise<number>;
   deleteExpiredLogs(orgId: string, retentionDays: number): Promise<number>;
+
+  // --- Unified DevOps Integration Foundation ---
+  listIntegrationConnections(orgId: string): Promise<IntegrationConnection[]>;
+  getIntegrationConnection(connectionId: string, orgId?: string): Promise<IntegrationConnection | null>;
+  saveIntegrationConnection(connection: IntegrationConnection): Promise<IntegrationConnection>;
+  deleteIntegrationConnection(connectionId: string, orgId: string): Promise<boolean>;
+
+  saveIntegrationCredentialRef(ref: IntegrationCredentialReference): Promise<IntegrationCredentialReference>;
+  getIntegrationCredentialRef(credRefId: string, orgId?: string): Promise<IntegrationCredentialReference | null>;
+  deleteIntegrationCredentialRef(credRefId: string, orgId: string): Promise<boolean>;
+
+  getIntegrationSyncState(connectionId: string, orgId?: string): Promise<IntegrationSyncState | null>;
+  saveIntegrationSyncState(state: IntegrationSyncState): Promise<IntegrationSyncState>;
+
+  listIntegrationResources(orgId: string, connectionId?: string): Promise<IntegrationResource[]>;
+  saveIntegrationResource(resource: IntegrationResource): Promise<IntegrationResource>;
+  deleteIntegrationResourcesForConnection(connectionId: string, orgId: string): Promise<number>;
+
+  listResourceRelationships(orgId: string): Promise<IntegrationResourceRelationship[]>;
+  saveResourceRelationship(rel: IntegrationResourceRelationship): Promise<IntegrationResourceRelationship>;
 }

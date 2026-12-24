@@ -31,7 +31,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { Cluster, Organization, OrganizationSettings } from '../../types/index';
+import { Cluster, IntegrationOnboardingContext, Organization, OrganizationSettings } from '../../types/index';
 import { Button, CodeBlock, CopyButton, Modal } from '../common/UI';
 import { NotificationsManager } from './NotificationsManager';
 import { SupportManager } from './SupportManager';
@@ -48,12 +48,16 @@ interface SettingsViewProps {
   clusters: Cluster[];
   onSelectIncident?: (incidentId: string) => void;
   onRefresh: () => void;
+  initialTab?: SettingsTab;
+  onboardingClusterContext?: IntegrationOnboardingContext | null;
+  onClearOnboardingContext?: () => void;
 }
 
 export type SettingsTab =
   | 'org'
   | 'team'
   | 'autohealing'
+  | 'alerts'
   | 'integrations'
   | 'billing'
   | 'support'
@@ -68,11 +72,22 @@ interface TabGroup {
   }>;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ clusters, onSelectIncident, onRefresh }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  clusters,
+  onSelectIncident,
+  onRefresh,
+  initialTab = 'org',
+  onboardingClusterContext,
+  onClearOnboardingContext
+}) => {
   const { currentOrg, organizations, switchOrganization, createOrganization, deleteOrganization, leaveOrganization, role, user } = useAuth();
   const safeClusters = Array.isArray(clusters) ? clusters : [];
-  const [activeTab, setActiveTab] = useState<SettingsTab>('org');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [selectedClusterId, setSelectedClusterId] = useState<string>(safeClusters[0]?.id || '');
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [simulating, setSimulating] = useState(false);
   const [simResult, setSimResult] = useState<{ success: boolean; message: string; incidentId?: string } | null>(null);
 
@@ -374,15 +389,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ clusters, onSelectIn
     {
       category: 'WORKSPACE',
       items: [
-        { id: 'org', label: 'Workspace & Security', icon: <Building2 className="w-3.5 h-3.5" /> },
+        { id: 'org', label: 'General', icon: <Building2 className="w-3.5 h-3.5" /> },
         { id: 'team', label: 'Team & Access', icon: <Users className="w-3.5 h-3.5" /> },
-        { id: 'autohealing', label: 'Auto-Healing Rules', icon: <Zap className="w-3.5 h-3.5 text-sky-400" /> }
+        { id: 'autohealing', label: 'Auto-healing Rules', icon: <Zap className="w-3.5 h-3.5 text-sky-400" /> }
       ]
     },
     {
       category: 'OPERATIONS & BILLING',
       items: [
-        { id: 'integrations', label: 'Alerts & Integrations', icon: <Bell className="w-3.5 h-3.5" /> },
+        { id: 'alerts', label: 'Alerts', icon: <Bell className="w-3.5 h-3.5" /> },
+        { id: 'integrations', label: 'Integrations', icon: <Layers className="w-3.5 h-3.5 text-sky-400" /> },
         { id: 'billing', label: 'Billing & Usage', icon: <CreditCard className="w-3.5 h-3.5" /> },
         { id: 'support', label: 'Help & System Status', icon: <Headphones className="w-3.5 h-3.5" /> }
       ]
@@ -407,7 +423,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ clusters, onSelectIn
           Workspace Settings & Governance
         </h2>
         <p className="text-xs text-zinc-400 mt-1">
-          Configure workspace security policies, team access, automated healing rules, alert channels, and billing.
+          Configure general policies, team access, auto-healing rules, alerts, DevOps integrations, and billing.
         </p>
 
         {/* Clean Categorized Tab Navigation */}
@@ -868,22 +884,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ clusters, onSelectIn
         <AutoHealingManager clusters={safeClusters} onRefresh={onRefresh} />
       )}
 
-      {/* Tab: Alerts, Notifications, Webhooks & Integrations */}
-      {activeTab === 'integrations' && (
+      {/* Tab: Alerts, Notifications & Outbound Webhooks */}
+      {activeTab === 'alerts' && (
         <div className="space-y-8">
           <NotificationsManager />
-          <div className="border-t border-zinc-800/80 pt-8">
-            <IntegrationsHubManager
-              onNavigateToWebhooks={() => {
-                const el = document.getElementById('webhooks-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-            />
-          </div>
           <div id="webhooks-section" className="border-t border-zinc-800/80 pt-8">
             <WebhooksManager />
           </div>
         </div>
+      )}
+
+      {/* Tab: Unified DevOps Integrations */}
+      {activeTab === 'integrations' && (
+        <IntegrationsHubManager
+          clusters={safeClusters}
+          onboardingContext={onboardingClusterContext}
+          onClearOnboardingContext={onClearOnboardingContext}
+          onNavigateToAlerts={() => setActiveTab('alerts')}
+          onNavigateToWebhooks={() => setActiveTab('alerts')}
+        />
       )}
 
       {/* Tab: Subscription, Usage Limits & Invoices */}

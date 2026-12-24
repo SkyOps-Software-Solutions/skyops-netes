@@ -27,5 +27,25 @@ service cloud.firestore {
     match /processedWebhooks/{webhookId} {
       allow read, write: if false;
     }
+
+    match /integrationCredentialRefs/{credRefId} {
+      allow read, write: if false;
+    }
+
+    match /integrationConnections/{connectionId} {
+      allow read, write: if isServerBackend();
+    }
+
+    match /integrationSyncStates/{connectionId} {
+      allow read, write: if isServerBackend();
+    }
+
+    match /integrationResources/{resourceId} {
+      allow read, write: if isServerBackend();
+    }
+
+    match /integrationRelationships/{relId} {
+      allow read, write: if isServerBackend();
+    }
   }
 }

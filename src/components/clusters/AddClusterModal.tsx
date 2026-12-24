@@ -28,6 +28,8 @@ interface AddClusterModalProps {
   onClose: () => void;
   onClusterCreated: (cluster: Cluster) => void;
   onOpenCluster?: (clusterId: string) => void;
+  onConnectDevOpsTools?: (cluster: Cluster) => void;
+  onSkipToOverview?: (cluster: Cluster) => void;
 }
 
 type WizardStep = 1 | 2 | 3 | 4;
@@ -36,7 +38,9 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
   isOpen,
   onClose,
   onClusterCreated,
-  onOpenCluster
+  onOpenCluster,
+  onConnectDevOpsTools,
+  onSkipToOverview
 }) => {
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const [clusterName, setClusterName] = useState('');
@@ -68,7 +72,8 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
       setError(null);
       setIsQuotaError(false);
       const desc = description.trim() || `Environment: ${environmentType}`;
-      const res = await api.createCluster(clusterName.trim(), desc);
+      const normalizedEnv = environmentType.toLowerCase() as 'production' | 'staging' | 'development';
+      const res = await api.createCluster(clusterName.trim(), desc, { environment: normalizedEnv });
       setCreatedCluster(res.cluster);
       onClusterCreated(res.cluster);
 
@@ -220,8 +225,17 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
     onClose();
   };
 
-  const handleOpenCluster = () => {
-    if (createdCluster && onOpenCluster) {
+  const handleConnectDevOpsTools = () => {
+    if (createdCluster && onConnectDevOpsTools) {
+      onConnectDevOpsTools(createdCluster);
+    }
+    handleResetAndClose();
+  };
+
+  const handleSkipOnboarding = () => {
+    if (createdCluster && onSkipToOverview) {
+      onSkipToOverview(createdCluster);
+    } else if (createdCluster && onOpenCluster) {
       onOpenCluster(createdCluster.id);
     }
     handleResetAndClose();
@@ -659,7 +673,7 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
         )}
 
         {/* =======================================================
-            4. CONNECTED SCREEN (Clean Summary)
+            4. CONNECTED SCREEN + SMART ONBOARDING NEXT STEP
            ======================================================= */}
         {currentStep === 4 && createdCluster && (
           <div className="space-y-5 text-center py-2">
@@ -667,12 +681,17 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
               <CheckCircle2 className="w-8 h-8" />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2 max-w-lg mx-auto">
               <h2 className="text-lg font-bold text-zinc-100 flex items-center justify-center gap-2">
                 <Check className="w-5 h-5 text-emerald-400 stroke-[3]" />
-                Cluster Successfully Connected
+                Your Kubernetes cluster is connected!
               </h2>
-              <p className="text-sm font-semibold text-sky-400 font-mono">{createdCluster.name}</p>
+              <p className="text-xs text-sky-400 font-mono font-semibold">
+                {createdCluster.name} · {(createdCluster.environment || environmentType).toUpperCase()}
+              </p>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Connect your DevOps tools to give SkyOps a broader understanding of your company's infrastructure, applications and deployment workflows.
+              </p>
             </div>
 
             {/* Connected Cluster Telemetry Grid */}
@@ -701,13 +720,23 @@ export const AddClusterModal: React.FC<AddClusterModalProps> = ({
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={handleSkipOnboarding}
+                className="sm:flex-1 justify-center py-2.5 text-xs font-mono font-semibold"
+              >
+                Skip for Now
+              </Button>
               <Button
                 variant="primary"
-                onClick={handleOpenCluster}
-                className="w-full justify-center py-2.5 text-sm font-mono font-semibold"
+                type="button"
+                onClick={handleConnectDevOpsTools}
+                icon={<Sparkles className="w-4 h-4" />}
+                className="sm:flex-1 justify-center py-2.5 text-xs font-mono font-semibold"
               >
-                Open Cluster Dashboard
+                Connect DevOps Tools
               </Button>
             </div>
           </div>

@@ -2,7 +2,7 @@ import { AlertTriangle, BookOpen, Building2, Plus, RefreshCw } from 'lucide-reac
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { Cluster, Incident, OverviewMetrics } from '../../types/index';
+import { Cluster, Incident, IntegrationOnboardingContext, OverviewMetrics } from '../../types/index';
 import { AddClusterModal } from '../clusters/AddClusterModal';
 import { ClusterDetailView } from '../clusters/ClusterDetailView';
 import { ClustersView } from '../clusters/ClustersView';
@@ -11,7 +11,7 @@ import { IncidentsView } from '../incidents/IncidentsView';
 import { OverviewView } from '../overview/OverviewView';
 import { InfrastructureView, InfraSubTab } from '../infrastructure/InfrastructureView';
 import { LogNavigationIntent, ObservabilityHubView } from '../observability/ObservabilityHubView';
-import { SettingsView } from '../settings/SettingsView';
+import { SettingsTab, SettingsView } from '../settings/SettingsView';
 import { AuditView } from '../audit/AuditView';
 import { NavigationTab, Sidebar } from './Sidebar';
 import { DocTopic, KnowledgeBaseModal } from '../docs/KnowledgeBaseModal';
@@ -61,7 +61,7 @@ const PAGE_METADATA: Record<string, { title: string; subtitle: string }> = {
   },
   settings: {
     title: 'Settings',
-    subtitle: 'Workspace preferences, team access, auto-healing rules, and billing'
+    subtitle: 'General settings, team access, auto-healing rules, alerts, integrations, and billing'
   }
 };
 
@@ -72,6 +72,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { currentOrg, createOrganization, pendingInvitations, acceptInvitation } = useAuth();
   const [activeTab, setActiveTab] = useState<NavigationTab>('overview');
   const [infraSubTab, setInfraSubTab] = useState<InfraSubTab>('workloads');
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsTab>('org');
+  const [onboardingClusterContext, setOnboardingClusterContext] = useState<IntegrationOnboardingContext | null>(null);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [pendingLogIntent, setPendingLogIntent] = useState<LogNavigationIntent | null>(null);
@@ -230,6 +232,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     setSelectedClusterId(null);
     setSelectedIncidentId(null);
     setPendingLogIntent(null);
+    setOnboardingClusterContext(null);
     setClusters([]);
     setIncidents([]);
     setMetrics(null);
@@ -315,6 +318,10 @@ export const AppShell: React.FC<AppShellProps> = ({
 
     if (tab === 'infrastructure' && subTab) {
       setInfraSubTab(subTab);
+    }
+
+    if (tab === 'settings') {
+      setSettingsSubTab('org');
     }
 
     setActiveTab(tab);
@@ -706,6 +713,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               clusters={clusters}
               onSelectIncident={handleSelectIncident}
               onRefresh={handleManualRefresh}
+              initialTab={settingsSubTab}
+              onboardingClusterContext={onboardingClusterContext}
+              onClearOnboardingContext={() => setOnboardingClusterContext(null)}
             />
           )}
             </>
@@ -723,6 +733,23 @@ export const AppShell: React.FC<AppShellProps> = ({
         onOpenCluster={(clusterId) => {
           setSelectedClusterId(clusterId);
           setActiveTab('clusters');
+        }}
+        onConnectDevOpsTools={(cluster) => {
+          setOnboardingClusterContext({
+            clusterId: cluster.id,
+            clusterName: cluster.name,
+            environment: cluster.environment,
+            orgId: currentOrg?.id
+          });
+          setSettingsSubTab('integrations');
+          setActiveTab('settings');
+          fetchGlobalData();
+        }}
+        onSkipToOverview={() => {
+          setSelectedClusterId(null);
+          setSelectedIncidentId(null);
+          setActiveTab('overview');
+          fetchGlobalData();
         }}
       />
 

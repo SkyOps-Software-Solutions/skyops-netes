@@ -583,6 +583,7 @@ export type Permission =
   | 'audit.view'
   | 'billing.read'
   | 'billing.manage'
+  | 'integration.read'
   | 'integration.manage'
   | 'artifact.manage'
   | 'support.create'
@@ -617,6 +618,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.view',
     'billing.read',
     'billing.manage',
+    'integration.read',
     'integration.manage',
     'artifact.manage',
     'support.create',
@@ -638,6 +640,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'artifact.manage',
     'support.create'
   ],
@@ -669,6 +672,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.view',
     'billing.read',
     'billing.manage',
+    'integration.read',
     'integration.manage',
     'artifact.manage',
     'support.create',
@@ -698,6 +702,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'artifact.manage',
     'support.create'
   ],
@@ -725,6 +730,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'artifact.manage',
     'support.create'
   ],
@@ -744,6 +750,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'artifact.manage',
     'support.create'
   ],
@@ -763,6 +770,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'artifact.manage',
     'support.create'
   ],
@@ -779,6 +787,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'support.create'
   ],
   AUDITOR: [
@@ -795,6 +804,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'audit.read',
     'audit.view',
     'billing.read',
+    'integration.read',
     'support.create'
   ]
 };

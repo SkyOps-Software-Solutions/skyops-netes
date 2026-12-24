@@ -384,6 +384,101 @@
         "storedAt": { "type": "number" }
       },
       "required": ["id", "orgId", "clusterId", "namespace", "workload", "podName", "container", "severity", "timestamp", "timestampMs", "message"]
+    },
+    "IntegrationConnection": {
+      "title": "IntegrationConnection",
+      "description": "Organization-scoped external DevOps tool connection metadata without secret material",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "provider": { "type": "string" },
+        "category": { "type": "string" },
+        "displayName": { "type": "string" },
+        "status": { "type": "string", "enum": ["NOT_CONNECTED", "CONNECTING", "CONNECTED", "CONNECTION_ERROR", "DISCONNECTED", "SYNCING"] },
+        "authMethod": { "type": "string" },
+        "scopes": { "type": "array" },
+        "accountId": { "type": "string" },
+        "accountName": { "type": "string" },
+        "connectedOrganization": { "type": "string" },
+        "credentialRefId": { "type": "string" },
+        "collectorMode": { "type": "string", "enum": ["CLOUD_API", "CUSTOMER_HOSTED_COLLECTOR"] },
+        "healthStatus": { "type": "string", "enum": ["HEALTHY", "DEGRADED", "UNHEALTHY", "UNKNOWN"] },
+        "lastSuccessfulSyncAt": { "type": "number" },
+        "lastError": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "orgId", "provider", "category", "displayName", "status", "authMethod", "accountId", "accountName", "healthStatus", "createdAt", "updatedAt"]
+    },
+    "IntegrationCredentialReference": {
+      "title": "IntegrationCredentialReference",
+      "description": "Server-only encrypted reference to external integration credentials (never exposed to browser)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "connectionId": { "type": "string" },
+        "provider": { "type": "string" },
+        "authMethod": { "type": "string" },
+        "secretBackend": { "type": "string" },
+        "keyVersion": { "type": "number" },
+        "ciphertext": { "type": "string" },
+        "secretFingerprint": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ROTATED", "REVOKED"] },
+        "createdAt": { "type": "number" },
+        "rotatedAt": { "type": "number" },
+        "revokedAt": { "type": "number" }
+      },
+      "required": ["id", "orgId", "connectionId", "provider", "authMethod", "secretBackend", "keyVersion", "ciphertext", "secretFingerprint", "status", "createdAt"]
+    },
+    "IntegrationSyncState": {
+      "title": "IntegrationSyncState",
+      "description": "Synchronization cursor and health state per integration connection",
+      "type": "object",
+      "properties": {
+        "connectionId": { "type": "string" },
+        "orgId": { "type": "string" },
+        "provider": { "type": "string" },
+        "status": { "type": "string", "enum": ["IDLE", "SYNCING", "SUCCEEDED", "FAILED"] },
+        "lastSuccessfulSyncAt": { "type": "number" },
+        "discoveredResourceCount": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["connectionId", "orgId", "provider", "status", "discoveredResourceCount", "updatedAt"]
+    },
+    "IntegrationResource": {
+      "title": "IntegrationResource",
+      "description": "Normalized multi-platform resource discovered from connected DevOps integrations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "connectionId": { "type": "string" },
+        "provider": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "externalId": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string" },
+        "discoveredAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "orgId", "connectionId", "provider", "resourceType", "externalId", "name", "status", "discoveredAt", "updatedAt"]
+    },
+    "IntegrationResourceRelationship": {
+      "title": "IntegrationResourceRelationship",
+      "description": "Directed relationship between normalized integration and Kubernetes resources",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "sourceResourceId": { "type": "string" },
+        "targetResourceId": { "type": "string" },
+        "relationshipType": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "orgId", "sourceResourceId", "targetResourceId", "relationshipType", "createdAt"]
     }
   },
   "firestore": {
@@ -411,7 +506,12 @@
     "/supportTickets/{ticketId}": { "schema": "SupportTicket" },
     "/userNotificationSettings/{userId}": { "schema": "UserNotificationSettings" },
     "/storedArtifacts/{artifactId}": { "schema": "StoredArtifact" },
-    "/logs/{logId}": { "schema": "LogRecord" }
+    "/logs/{logId}": { "schema": "LogRecord" },
+    "/integrationConnections/{connectionId}": { "schema": "IntegrationConnection" },
+    "/integrationCredentialRefs/{credRefId}": { "schema": "IntegrationCredentialReference" },
+    "/integrationSyncStates/{connectionId}": { "schema": "IntegrationSyncState" },
+    "/integrationResources/{resourceId}": { "schema": "IntegrationResource" },
+    "/integrationRelationships/{relId}": { "schema": "IntegrationResourceRelationship" }
   }
 }
 

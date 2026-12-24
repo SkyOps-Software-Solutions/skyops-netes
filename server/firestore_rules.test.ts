@@ -15,4 +15,16 @@ test('Firestore Security Rules Verification Suite', async (t) => {
     assert.match(rulesContent, /allow\s+read,\s*write\s*:\s*if\s+false\s*;/, 'Control-plane client access must be denied by default');
     assert.doesNotMatch(rulesContent, /allow\s+read\s*,\s*write\s*:\s*if\s+true\s*;/, 'Unrestricted Firestore access is forbidden');
   });
+
+  await t.test('Integration collections and credential references remain isolated and server-mediated', () => {
+    assert.match(
+      rulesContent,
+      /match\s+\/integrationCredentialRefs\/\{credRefId\}\s*\{\s*allow\s+read,\s*write:\s*if\s+false;\s*\}/s,
+      '/integrationCredentialRefs must explicitly deny all direct client access'
+    );
+    assert.match(rulesContent, /match\s+\/integrationConnections\/\{connectionId\}/);
+    assert.match(rulesContent, /match\s+\/integrationSyncStates\/\{connectionId\}/);
+    assert.match(rulesContent, /match\s+\/integrationResources\/\{resourceId\}/);
+    assert.match(rulesContent, /match\s+\/integrationRelationships\/\{relId\}/);
+  });
 });

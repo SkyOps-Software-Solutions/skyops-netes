@@ -67,7 +67,14 @@ import {
   EnterpriseAuditRecord,
   AppNotification,
   PodLogAlertSubscription,
-  PodLogAlertSubscriptionStatus
+  PodLogAlertSubscriptionStatus,
+  IntegrationCategory,
+  IntegrationProviderId,
+  IntegrationAuthMethod,
+  IntegrationCollectorMode,
+  IntegrationProviderCatalogItem,
+  IntegrationConnection,
+  IntegrationSyncState
 } from '../types/index';
 import {
   DeploymentLogComparison,
@@ -289,7 +296,99 @@ class ApiClient {
     return (data ?? {}) as T;
   }
 
+  // --- Generic HTTP Helpers ---
+  async get<T = any>(url: string): Promise<T> {
+    return this.request<T>(url, { method: 'GET' });
+  }
+
+  async post<T = any>(url: string, body?: unknown): Promise<T> {
+    return this.request<T>(url, {
+      method: 'POST',
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+  }
+
+  async put<T = any>(url: string, body?: unknown): Promise<T> {
+    return this.request<T>(url, {
+      method: 'PUT',
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+  }
+
+  async delete<T = any>(url: string): Promise<T> {
+    return this.request<T>(url, { method: 'DELETE' });
+  }
+
   // --- Auth & Session ---
+  async getAuthStatus(): Promise<{
+    authProvider: 'local' | 'firebase';
+    deploymentMode?: string;
+    setupRequired: boolean;
+    initialized?: boolean;
+  }> {
+    return this.request('/api/v1/auth/status');
+  }
+
+  async localLogin(
+    email: string,
+    password: string
+  ): Promise<{
+    message?: string;
+    token: string;
+    user: User;
+    currentOrg: Organization | null;
+    organizations: Organization[];
+    role: Role;
+  }> {
+    const res = await this.request<{
+      message?: string;
+      token: string;
+      user: User;
+      currentOrg: Organization | null;
+      organizations: Organization[];
+      role: Role;
+    }>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    });
+    if (res?.currentOrg?.id) {
+      localStorage.setItem('skyops_active_org_id', res.currentOrg.id);
+    }
+    return res;
+  }
+
+  async setupInitialAdmin(payload: {
+    name: string;
+    email: string;
+    password: string;
+    organizationName: string;
+  }): Promise<{
+    message?: string;
+    token: string;
+    user: User;
+    currentOrg: Organization | null;
+    role: Role;
+  }> {
+    const res = await this.request<{
+      message?: string;
+      token: string;
+      user: User;
+      currentOrg: Organization | null;
+      role: Role;
+    }>('/api/v1/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res?.currentOrg?.id) {
+      localStorage.setItem('skyops_active_org_id', res.currentOrg.id);
+    }
+    return res;
+  }
+
+  async localLogout(): Promise<{ message?: string }> {
+    return this.request('/api/v1/auth/logout', { method: 'POST' });
+  }
+
   async getSession(): Promise<{
     user: User;
     currentOrg: Organization;
@@ -511,13 +610,18 @@ class ApiClient {
 
   async createCluster(
     name: string,
-    description?: string
+    description?: string,
+    options?: { environment?: 'production' | 'staging' | 'development' | string }
   ): Promise<{ cluster: Cluster; token: string; connectionCode?: string; installKey?: string }> {
     return this.request<{ cluster: Cluster; token: string; connectionCode?: string; installKey?: string }>(
       '/api/v1/clusters',
       {
         method: 'POST',
-        body: JSON.stringify({ name, description })
+        body: JSON.stringify({
+          name,
+          description,
+          ...(options?.environment ? { environment: options.environment } : {})
+        })
       }
     );
   }
@@ -1915,6 +2019,80 @@ class ApiClient {
   // ==========================================
   async getRoleCapabilities(): Promise<{ capabilities: RoleCapabilitySummary[] }> {
     return this.request('/api/v1/auth/roles/capabilities');
+  }
+
+  // ==========================================
+  // UNIFIED DEVOPS INTEGRATIONS FOUNDATION
+  // ==========================================
+  async getIntegrationCatalog(): Promise<{
+    categories: Array<{ id: IntegrationCategory; code: string; label: string; description: string }>;
+    providers: IntegrationProviderCatalogItem[];
+  }> {
+    return this.request('/api/v1/integrations/catalog');
+  }
+
+  async getIntegrationConnections(): Promise<{ connections: IntegrationConnection[] }> {
+    return this.request('/api/v1/integrations/connections');
+  }
+
+  async getIntegrationConnection(id: string): Promise<{
+    connection: IntegrationConnection;
+    syncState: IntegrationSyncState | null;
+  }> {
+    return this.request(`/api/v1/integrations/connections/${encodeURIComponent(id)}`);
+  }
+
+  async connectIntegration(payload: {
+    provider: IntegrationProviderId;
+    displayName: string;
+    authMethod: IntegrationAuthMethod;
+    accountId: string;
+    accountName: string;
+    connectedOrganization?: string;
+    scopes?: string[];
+    credentials: Record<string, unknown>;
+    collectorMode?: IntegrationCollectorMode;
+    collectorEndpoint?: string;
+    linkedClusterId?: string;
+    environment?: 'production' | 'staging' | 'development';
+  }): Promise<{ connection: IntegrationConnection }> {
+    return this.request('/api/v1/integrations/connections', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async disconnectIntegration(id: string): Promise<{ success: boolean; connection: IntegrationConnection }> {
+    return this.request(`/api/v1/integrations/connections/${encodeURIComponent(id)}/disconnect`, {
+      method: 'POST'
+    });
+  }
+
+  async reconnectIntegration(
+    id: string,
+    credentials?: Record<string, unknown>
+  ): Promise<{ success: boolean; connection: IntegrationConnection }> {
+    return this.request(`/api/v1/integrations/connections/${encodeURIComponent(id)}/reconnect`, {
+      method: 'POST',
+      body: JSON.stringify(credentials ? { credentials } : {})
+    });
+  }
+
+  async rotateIntegrationCredentials(
+    id: string,
+    credentials: Record<string, unknown>,
+    scopes?: string[]
+  ): Promise<{ success: boolean; connection: IntegrationConnection; keyVersion: number }> {
+    return this.request(`/api/v1/integrations/connections/${encodeURIComponent(id)}/rotate-credentials`, {
+      method: 'POST',
+      body: JSON.stringify({ credentials, scopes })
+    });
+  }
+
+  async deleteIntegrationConnection(id: string): Promise<{ success: boolean; message: string }> {
+    return this.request(`/api/v1/integrations/connections/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
   }
 }
 

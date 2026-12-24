@@ -44,7 +44,12 @@ import {
   StoredArtifact,
   StoredArtifactFilters,
   StoredArtifactLifecycleStatus,
-  StorageUsageSummary
+  StorageUsageSummary,
+  IntegrationConnection,
+  IntegrationCredentialReference,
+  IntegrationSyncState,
+  IntegrationResource,
+  IntegrationResourceRelationship
 } from '../../src/types/index';
 import { LogQueryFilter, LogRecord } from '../../src/types/logs';
 import {
@@ -519,7 +524,12 @@ export class FirestoreStore implements IPersistenceStore {
         { name: 'invoices', field: 'organizationId' },
         { name: 'clusters', field: 'orgId' },
         { name: 'incidents', field: 'orgId' },
-        { name: 'logs', field: 'orgId' }
+        { name: 'logs', field: 'orgId' },
+        { name: 'integrationConnections', field: 'orgId' },
+        { name: 'integrationCredentialRefs', field: 'orgId' },
+        { name: 'integrationSyncStates', field: 'orgId' },
+        { name: 'integrationResources', field: 'orgId' },
+        { name: 'integrationRelationships', field: 'orgId' }
       ];
 
       (async () => {
@@ -1763,5 +1773,131 @@ export class FirestoreStore implements IPersistenceStore {
       deletedCount += chunk.length;
     }
     return deletedCount;
+  }
+
+  // --- Unified DevOps Integration Foundation ---
+  public async listIntegrationConnections(orgId: string): Promise<IntegrationConnection[]> {
+    await this.ensureConnected();
+    const snap = await this.firestore.collection('integrationConnections').where('orgId', '==', orgId).get();
+    const items = snap.docs.map((d: any) => d.data() as IntegrationConnection);
+    items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return items;
+  }
+
+  public async getIntegrationConnection(connectionId: string, orgId?: string): Promise<IntegrationConnection | null> {
+    await this.ensureConnected();
+    const snap = await this.firestore.collection('integrationConnections').doc(connectionId).get();
+    if (!snap.exists) return null;
+    const data = snap.data() as IntegrationConnection;
+    if (orgId && data.orgId !== orgId) return null;
+    return data;
+  }
+
+  public async saveIntegrationConnection(connection: IntegrationConnection): Promise<IntegrationConnection> {
+    await this.ensureConnected();
+    const payload = this.sanitize(connection);
+    await this.firestore.collection('integrationConnections').doc(connection.id).set(payload, { merge: true });
+    return connection;
+  }
+
+  public async deleteIntegrationConnection(connectionId: string, orgId: string): Promise<boolean> {
+    await this.ensureConnected();
+    const docRef = this.firestore.collection('integrationConnections').doc(connectionId);
+    const snap = await docRef.get();
+    if (!snap.exists) return false;
+    const data = snap.data() as IntegrationConnection;
+    if (data.orgId !== orgId) return false;
+    await docRef.delete();
+    await this.firestore.collection('integrationSyncStates').doc(connectionId).delete().catch(() => {});
+    return true;
+  }
+
+  public async saveIntegrationCredentialRef(ref: IntegrationCredentialReference): Promise<IntegrationCredentialReference> {
+    await this.ensureConnected();
+    const payload = this.sanitize(ref);
+    await this.firestore.collection('integrationCredentialRefs').doc(ref.id).set(payload, { merge: true });
+    return ref;
+  }
+
+  public async getIntegrationCredentialRef(credRefId: string, orgId?: string): Promise<IntegrationCredentialReference | null> {
+    await this.ensureConnected();
+    const snap = await this.firestore.collection('integrationCredentialRefs').doc(credRefId).get();
+    if (!snap.exists) return null;
+    const data = snap.data() as IntegrationCredentialReference;
+    if (orgId && data.orgId !== orgId) return null;
+    return data;
+  }
+
+  public async deleteIntegrationCredentialRef(credRefId: string, orgId: string): Promise<boolean> {
+    await this.ensureConnected();
+    const docRef = this.firestore.collection('integrationCredentialRefs').doc(credRefId);
+    const snap = await docRef.get();
+    if (!snap.exists) return false;
+    const data = snap.data() as IntegrationCredentialReference;
+    if (data.orgId !== orgId) return false;
+    await docRef.delete();
+    return true;
+  }
+
+  public async getIntegrationSyncState(connectionId: string, orgId?: string): Promise<IntegrationSyncState | null> {
+    await this.ensureConnected();
+    const snap = await this.firestore.collection('integrationSyncStates').doc(connectionId).get();
+    if (!snap.exists) return null;
+    const data = snap.data() as IntegrationSyncState;
+    if (orgId && data.orgId !== orgId) return null;
+    return data;
+  }
+
+  public async saveIntegrationSyncState(state: IntegrationSyncState): Promise<IntegrationSyncState> {
+    await this.ensureConnected();
+    const payload = this.sanitize(state);
+    await this.firestore.collection('integrationSyncStates').doc(state.connectionId).set(payload, { merge: true });
+    return state;
+  }
+
+  public async listIntegrationResources(orgId: string, connectionId?: string): Promise<IntegrationResource[]> {
+    await this.ensureConnected();
+    let q = this.firestore.collection('integrationResources').where('orgId', '==', orgId);
+    if (connectionId) {
+      q = q.where('connectionId', '==', connectionId);
+    }
+    const snap = await q.get();
+    return snap.docs.map((d: any) => d.data() as IntegrationResource);
+  }
+
+  public async saveIntegrationResource(resource: IntegrationResource): Promise<IntegrationResource> {
+    await this.ensureConnected();
+    const payload = this.sanitize(resource);
+    await this.firestore.collection('integrationResources').doc(resource.id).set(payload, { merge: true });
+    return resource;
+  }
+
+  public async deleteIntegrationResourcesForConnection(connectionId: string, orgId: string): Promise<number> {
+    await this.ensureConnected();
+    const snap = await this.firestore
+      .collection('integrationResources')
+      .where('orgId', '==', orgId)
+      .where('connectionId', '==', connectionId)
+      .get();
+    if (snap.empty) return 0;
+    const batch = this.firestore.batch();
+    for (const d of snap.docs) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+    return snap.docs.length;
+  }
+
+  public async listResourceRelationships(orgId: string): Promise<IntegrationResourceRelationship[]> {
+    await this.ensureConnected();
+    const snap = await this.firestore.collection('integrationRelationships').where('orgId', '==', orgId).get();
+    return snap.docs.map((d: any) => d.data() as IntegrationResourceRelationship);
+  }
+
+  public async saveResourceRelationship(rel: IntegrationResourceRelationship): Promise<IntegrationResourceRelationship> {
+    await this.ensureConnected();
+    const payload = this.sanitize(rel);
+    await this.firestore.collection('integrationRelationships').doc(rel.id).set(payload, { merge: true });
+    return rel;
   }
 }

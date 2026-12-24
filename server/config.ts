@@ -12,6 +12,8 @@ const ConfigSchema = z.object({
   SKYOPS_API_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   SKYOPS_DATA_DIR: z.string().optional(),
+  SKYOPS_AGENT_TOKEN_ENCRYPTION_KEY: z.string().optional(),
+  SKYOPS_INTEGRATION_ENCRYPTION_KEY: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_TRUSTED_PROJECT_IDS: z.string().optional(),
@@ -102,6 +104,8 @@ try {
     SKYOPS_API_URL: process.env.SKYOPS_API_URL,
     APP_URL: process.env.APP_URL,
     SKYOPS_DATA_DIR: process.env.SKYOPS_DATA_DIR,
+    SKYOPS_AGENT_TOKEN_ENCRYPTION_KEY: process.env.SKYOPS_AGENT_TOKEN_ENCRYPTION_KEY,
+    SKYOPS_INTEGRATION_ENCRYPTION_KEY: process.env.SKYOPS_INTEGRATION_ENCRYPTION_KEY,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     FIREBASE_PROJECT_ID:
       process.env.FIREBASE_PROJECT_ID ||

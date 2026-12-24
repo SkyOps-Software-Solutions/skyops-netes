@@ -31,7 +31,6 @@ import {
   requireRole,
   requireUserAuth
 } from './server/auth';
-import { localAuthRouter } from './server/auth/localAuth';
 import { config, isProduction } from './server/config';
 import { systemObservability } from './server/observability/metrics';
 import { auditService } from './server/audit';
@@ -140,7 +139,6 @@ app.use((req, res, next) => {
 app.use(correlationIdMiddleware);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use('/api/v1/auth', localAuthRouter);
 app.use(storageRouter);
 app.use('/api/v1/logs', logRouter);
 app.use(integrationRouter);

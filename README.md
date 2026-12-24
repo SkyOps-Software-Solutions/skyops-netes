@@ -1,20 +1,18 @@
-# SkyOps — Kubernetes Incident Management & FinOps Platform
+# SkyOps — Cloud Kubernetes Incident Management & FinOps Platform
 
-SkyOps is an enterprise-grade Kubernetes incident management, observability, and FinOps intelligence platform. It provides site reliability engineers and platform teams with unified incident detection, automated root-cause analysis, workload remediation, and financial cost governance across multiple remote Kubernetes clusters.
-
-SkyOps is available both as a commercial SaaS and as a **Self-Hosted Platform** that you can operate entirely on your own Ubuntu Server infrastructure without vendor lock-in or external dependencies.
+SkyOps is a cloud-native SaaS platform for Kubernetes incident management, observability, security posture, cost intelligence, and automated remediation. It runs exclusively on **Google Cloud** (Cloud Run, Cloud Firestore, Firebase Authentication, and Cloud Storage) with **Razorpay** subscription billing.
 
 ---
 
 ## Key Features
 
-- **Multi-Cluster Kubernetes Observability**: Monitor multiple EKS, GKE, AKS, and on-premises clusters from a central control plane.
-- **Incident Detection & Auto-Healing**: Real-time detection of `CrashLoopBackOff`, `OOMKilled`, `NodeNotReady`, and deployment failures with human-in-the-loop remediation workflows.
-- **Cost Intelligence & FinOps**: Disambiguate actual cloud billing exports from estimated resource allocations. Optimize cluster capacity with confidence.
-- **Configurable AI with Privacy Controls**: Support for offline deterministic heuristic rules (default), Google Gemini, OpenAI, or self-hosted local models (Ollama/vLLM) with automated secret token scrubbing.
-- **Self-Hosted PostgreSQL Persistence**: Customer-owned database storage with transactional schema migrations.
-- **Local Authentication & RBAC**: Local identity provider with `scrypt` hashing, session rate limiting, and role-based permissions (`OWNER`, `ADMIN`, `OPERATOR`, `VIEWER`).
-- **Offline Cryptographic Licensing**: Ed25519 asymmetric signature verification without phone-home requirements or remote kill-switches.
+- **Multi-Cluster Kubernetes Observability**: Monitor EKS, GKE, AKS, and on-premises clusters from a single Cloud Run control plane using the lightweight SkyOps Go agent.
+- **Incident Detection & Auto-Healing**: Real-time detection of `CrashLoopBackOff`, `OOMKilled`, `NodeNotReady`, and deployment failures with RBAC-gated, human-in-the-loop remediation workflows.
+- **Cost Intelligence & FinOps**: Disambiguate actual cloud billing exports from estimated workload allocations and identify optimization opportunities.
+- **Security Posture & Topology**: Continuous workload security checks and service dependency graphs across clusters and namespaces.
+- **Configurable AI with Privacy Controls**: Supports Google Gemini, OpenAI-compatible APIs, or deterministic heuristic mode with automated secret and PII redaction.
+- **Cloud-Native Persistence & Auth**: Multi-tenant isolation backed by Cloud Firestore, Firebase Authentication, and Google Cloud Storage.
+- **SaaS Billing & Quotas**: Plan tiers, usage quotas, and GST-compliant invoices powered by Razorpay.
 
 ---
 
@@ -22,14 +20,16 @@ SkyOps is available both as a commercial SaaS and as a **Self-Hosted Platform** 
 
 ```
        +-------------------------------------------------------------+
-       |               Customer Ubuntu Host Server                   |
+       |                 Google Cloud Control Plane                  |
        |                                                             |
        |  +-----------------------+     +-------------------------+  |
-       |  | SkyOps Control Plane  |<--->|  PostgreSQL 16 Database |  |
-       |  | (Express + React SPA) |     |  (Persistent Volumes)   |  |
+       |  | SkyOps Control Plane  |<--->|    Cloud Firestore &    |  |
+       |  | (Cloud Run + React)   |     |  Google Cloud Storage   |  |
        |  +-----------^-----------+     +-------------------------+  |
+       |              |                                              |
+       |     Firebase Auth  •  Razorpay Billing  •  Gemini AI        |
        +--------------|----------------------------------------------+
-                      | HTTPS (Port 3000 / 443)
+                      | HTTPS (TLS)
        +--------------+--------------+
        |                             |
 +------v------------------+   +------v------------------+
@@ -45,49 +45,56 @@ SkyOps is available both as a commercial SaaS and as a **Self-Hosted Platform** 
 
 ---
 
-## Quick Start (Self-Hosted)
+## Quick Start
 
-### 1. Install SkyOps Control Plane on Ubuntu Server
-```bash
-curl -fsSL https://get.skyops.io/install.sh | sudo bash
-```
+### 1. Sign In & Create a Workspace
+Open the SkyOps Cloud SaaS app, sign in with **Google** or **Email/Password** (Firebase Auth), and create your organization workspace.
 
-### 2. Complete Administrator Onboarding
-Open your browser to `http://YOUR_SERVER_IP:3000` and create the initial administrator account.
+### 2. Register a Cluster
+Navigate to **Clusters** → **+ Connect Cluster**, enter a cluster name, description, and environment (`Production`, `Staging`, or `Development`).
 
-### 3. Register a Cluster and Install the Agent via Helm
+### 3. Install the SkyOps Agent via Helm
+Run the generated Helm command against your Kubernetes cluster:
+
 ```bash
 helm repo add skyops https://charts.skyops.io
 helm repo update
 helm install skyops-agent skyops/skyops-agent \
   --namespace skyops \
   --create-namespace \
-  --set serverUrl="https://YOUR_SKYOPS_DOMAIN:3000" \
+  --set serverUrl="https://YOUR_CLOUD_RUN_URL" \
   --set clusterId="YOUR_CLUSTER_ID" \
   --set agentToken="YOUR_AGENT_TOKEN"
 ```
 
 ---
 
-## Documentation Index
+## Local Development
 
-- [Customer Deployment Guide](CUSTOMER_DEPLOYMENT_GUIDE.md): Complete installation-to-onboarding walkthrough.
-- [Quick Start Guide](QUICK_START.md): 5-minute setup guide.
-- [System Requirements](SYSTEM_REQUIREMENTS.md): CPU, memory, storage, and networking specs.
-- [Cluster Onboarding Guide](CLUSTER_ONBOARDING.md): Connecting remote Kubernetes clusters.
-- [Authentication Guide](AUTHENTICATION_GUIDE.md): Local auth, session lifetimes, and RBAC tiers.
-- [Licensing Guide](LICENSING_GUIDE.md): Community vs Commercial editions, offline key verification.
-- [AI Configuration Guide](AI_CONFIGURATION.md): Pluggable AI models, privacy gating, and credential scrubbing.
-- [Upgrade Guide](UPGRADE_GUIDE.md): Safe updates and schema migration procedures.
-- [Backup & Disaster Recovery](BACKUP_RESTORE.md): Database dumps, manifests, and restoration.
-- [Troubleshooting Guide](TROUBLESHOOTING.md): Common diagnostics, log inspection, and FAQs.
-- [Security Audit & Threat Model](SECURITY_AUDIT.md): Security controls, cryptography, and vulnerability matrix.
-- [Final Release Audit](FINAL_RELEASE_AUDIT.md): Comprehensive test validation report.
-- [Release Readiness](RELEASE_READINESS.md): 21-point acceptance checklist.
-- [Release Notes](RELEASE_NOTES.md): What's new in v1.5.1-rc1.
+```bash
+npm install
+cp .env.example .env   # Fill in Firebase, GCS, Gemini, and Razorpay keys
+npm run dev            # Starts Express + Vite on http://localhost:3000
+npm run build          # Builds frontend and server bundle (dist/server.cjs)
+npm test               # Runs the TypeScript test suite
+```
+
+## Cloud Deployment
+
+Infrastructure and Cloud Run deployment configurations live in:
+- `deploy/cloudrun/` — Cloud Run service manifests
+- `deploy/terraform/` — Google Cloud Terraform provisioning
+- `agent/deploy/helm/` — Customer Kubernetes agent Helm chart
 
 ---
 
-## License
+## Documentation Index
 
-SkyOps is distributed under a commercial self-hosted license with a generous Community Edition included by default. See [LICENSING_GUIDE.md](LICENSING_GUIDE.md) for full terms.
+- [Quick Start Guide](QUICK_START.md): Connect your first cluster in minutes.
+- [Architecture Overview](ARCHITECTURE.md): Control plane, agent protocol, and multi-tenancy.
+- [Cluster Onboarding Guide](CLUSTER_ONBOARDING.md): Installing and verifying the Go agent.
+- [Authentication Guide](AUTHENTICATION_GUIDE.md): Firebase Auth and RBAC roles.
+- [AI Configuration Guide](AI_CONFIGURATION.md): Gemini, OpenAI, and privacy controls.
+- [Security](SECURITY.md): Security controls and tenant isolation.
+- [Troubleshooting Guide](TROUBLESHOOTING.md): Common diagnostics and FAQs.
+- [Release Notes](RELEASE_NOTES.md): Platform changelog.

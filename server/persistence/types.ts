@@ -56,7 +56,7 @@ export interface ClusterResourcesRecord {
 }
 
 export interface IPersistenceStore {
-  readonly providerName: 'firestore' | 'memory' | 'postgres';
+  readonly providerName: 'firestore' | 'memory';
 
   // --- Initialization & Health ---
   init(): Promise<void>;
@@ -67,10 +67,6 @@ export interface IPersistenceStore {
   getUser(userId: string): Promise<User | null>;
   upsertUser(user: User): Promise<User>;
   listUsers(): Promise<User[]>;
-  countUsers?(): Promise<number>;
-  countAdmins?(): Promise<number>;
-  saveLocalCredential?(userId: string, passwordHash: string, algorithm?: string): Promise<void>;
-  getLocalCredential?(userId: string): Promise<{ passwordHash: string; algorithm?: string } | null>;
 
   // --- User Notification Settings ---
   getUserNotificationSettings(userId: string): Promise<UserNotificationSettings | null>;

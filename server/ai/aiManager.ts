@@ -5,14 +5,11 @@
 import { skyOpsAIService } from './service';
 import { GeminiAIProvider } from './providers/geminiProvider';
 import { OpenAIProvider } from './providers/openaiProvider';
-import { LocalAIProvider } from './providers/localAIProvider';
 import { NoAIProvider } from './providers/noAIProvider';
-import { AIProvider } from './types';
-import { DataPrivacySettings, DEFAULT_PRIVACY_SETTINGS } from './dataPrivacy';
-import { store } from '../store';
+import { DataPrivacySettings } from './dataPrivacy';
 import { auditService } from '../audit';
 
-export type AIProviderType = 'gemini' | 'openai' | 'local_ai' | 'none';
+export type AIProviderType = 'gemini' | 'openai' | 'none';
 
 export interface AIProviderConfig {
   enabled: boolean;
@@ -72,15 +69,6 @@ export class AIManager {
         skyOpsAIService.setProvider(
           new OpenAIProvider({
             apiKey: this.config.apiKey,
-            endpoint: this.config.endpoint,
-            model: this.config.modelName,
-            timeoutMs: this.config.requestTimeoutMs
-          })
-        );
-        break;
-      case 'local_ai':
-        skyOpsAIService.setProvider(
-          new LocalAIProvider({
             endpoint: this.config.endpoint,
             model: this.config.modelName,
             timeoutMs: this.config.requestTimeoutMs
@@ -150,47 +138,6 @@ export class AIManager {
 
     this.applyActiveProvider();
 
-    // Persist configuration to PostgreSQL if available
-    try {
-      const persistence = store.getPersistence();
-      if ((persistence as any).getPool) {
-        const pool = (persistence as any).getPool();
-        await pool.query(
-          `INSERT INTO ai_provider_configs 
-             (id, organization_id, enabled, provider_type, model_name, api_endpoint, api_key_encrypted, data_sharing_consent, strip_sensitive_logs, redact_environment_vars, mask_resource_names, request_timeout_ms, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
-           ON CONFLICT (organization_id) DO UPDATE SET
-             enabled = EXCLUDED.enabled,
-             provider_type = EXCLUDED.provider_type,
-             model_name = EXCLUDED.model_name,
-             api_endpoint = EXCLUDED.api_endpoint,
-             api_key_encrypted = COALESCE(EXCLUDED.api_key_encrypted, ai_provider_configs.api_key_encrypted),
-             data_sharing_consent = EXCLUDED.data_sharing_consent,
-             strip_sensitive_logs = EXCLUDED.strip_sensitive_logs,
-             redact_environment_vars = EXCLUDED.redact_environment_vars,
-             mask_resource_names = EXCLUDED.mask_resource_names,
-             request_timeout_ms = EXCLUDED.request_timeout_ms,
-             updated_at = NOW()`,
-          [
-            `ai-cfg-${orgId || 'global'}`,
-            orgId || 'default-workspace',
-            this.config.enabled,
-            this.config.providerType,
-            this.config.modelName,
-            this.config.endpoint || null,
-            this.config.apiKey || null,
-            this.config.dataSharingConsent,
-            this.config.stripSensitiveLogs,
-            this.config.redactEnvironmentVars,
-            this.config.maskResourceNames,
-            this.config.requestTimeoutMs
-          ]
-        );
-      }
-    } catch (err: any) {
-      console.warn('[SkyOps AI Manager] Notice: Could not record AI config in PostgreSQL:', err?.message || err);
-    }
-
     if (userId && orgId) {
       auditService.record({
         orgId,
@@ -253,16 +200,6 @@ export class AIManager {
         }
         return { success: true, message: 'OpenAI API connection verified successfully.', latencyMs: Date.now() - start };
       }
-
-      if (targetType === 'local_ai') {
-        const ep = (targetEndpoint || 'http://localhost:11434/v1').replace(/\/+$/, '');
-        const res = await fetch(`${ep}/models`);
-        if (!res.ok) {
-          return { success: false, message: `Local AI probe failed: HTTP ${res.status}`, latencyMs: Date.now() - start };
-        }
-        return { success: true, message: 'Local AI inference endpoint reachable.', latencyMs: Date.now() - start };
-      }
-
       return { success: true, message: 'Provider checked.', latencyMs: Date.now() - start };
     } catch (err: any) {
       return { success: false, message: `Connection probe error: ${err.message}`, latencyMs: Date.now() - start };

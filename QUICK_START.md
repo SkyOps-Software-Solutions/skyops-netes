@@ -1,52 +1,35 @@
-# SkyOps Self-Hosted — Quick Start (5 Minutes)
+# SkyOps Cloud SaaS — Quick Start
 
-Deploy the complete SkyOps Kubernetes incident management and cost intelligence platform on your Ubuntu Server in five simple steps.
+Connect your Kubernetes clusters to the SkyOps Google Cloud control plane in four steps.
 
 ---
 
 ## Prerequisites
-- Clean Ubuntu Server 20.04, 22.04, or 24.04 LTS (x86_64).
-- Root or `sudo` privileges.
-- 2+ CPU cores, 4GB+ RAM, 20GB+ disk.
-- Outbound access to download Docker packages.
+- A SkyOps Cloud account (Google or Email/Password via Firebase Auth).
+- `kubectl` and `helm` access to the target Kubernetes cluster (EKS, GKE, AKS, K3s, or on-premises).
+- Outbound HTTPS access from the cluster to the SkyOps Cloud API URL.
 
 ---
 
-## Step 1: Run the Official Installer
+## Step 1: Sign In & Create Your Workspace
 
-SSH into your server and run:
-
-```bash
-curl -fsSL https://get.skyops.io/install.sh | sudo bash
-```
-
-The script automatically installs Docker Engine, configures Docker Compose, generates cryptographically random secrets, and initializes PostgreSQL.
+1. Open your SkyOps Cloud URL.
+2. Sign in with **Google** or **Work Email & Password**.
+3. Create your organization workspace (or accept an existing team invitation).
 
 ---
 
-## Step 2: Open Dashboard & Create Initial Admin
+## Step 2: Register Your Kubernetes Cluster
 
-1. Open your browser and navigate to:
-   ```
-   http://YOUR_SERVER_IP:3000
-   ```
-2. Enter your Organization Name, Full Name, Work Email, and Password.
-3. Click **Complete Setup**.
+1. Go to **Clusters** → **+ Connect Cluster**.
+2. Enter your cluster name (e.g., `prod-us-east`), description, and environment (`Production`, `Staging`, or `Development`).
+3. Copy the generated **Cluster ID**, **Agent Token**, and Helm install command.
 
 ---
 
-## Step 3: Register Your Kubernetes Cluster
+## Step 3: Install the SkyOps Agent via Helm
 
-1. In the sidebar, click **Clusters** → **+ Register Cluster**.
-2. Give your cluster a name (e.g., `prod-us-east`) and select the environment.
-3. Click **Register Cluster**.
-4. Copy the generated **Cluster ID** and **Agent Token**.
-
----
-
-## Step 4: Install the Agent via Helm
-
-On a machine with `kubectl` access to your Kubernetes cluster:
+Run on a machine with `kubectl` access to your cluster:
 
 ```bash
 helm repo add skyops https://charts.skyops.io
@@ -55,37 +38,17 @@ helm repo update
 helm install skyops-agent skyops/skyops-agent \
   --namespace skyops \
   --create-namespace \
-  --set serverUrl="http://YOUR_SERVER_IP:3000" \
+  --set serverUrl="https://YOUR_CLOUD_RUN_URL" \
   --set clusterId="YOUR_CLUSTER_ID" \
   --set agentToken="YOUR_AGENT_TOKEN"
 ```
 
 ---
 
-## Step 5: View Live Operational Telemetry
+## Step 4: Verify Live Telemetry & Manage Billing
 
-Within 30 seconds, your cluster status in the SkyOps dashboard will switch to **Healthy (Online)**!
-
-You can now:
-- Inspect active pods, deployments, and node resource utilization.
-- Detect and triage live incidents (`CrashLoopBackOff`, `OOMKilled`, etc.).
-- Analyze FinOps cost allocations and node efficiency.
-- Execute human-approved workload remediations.
-
----
-
-## Management CLI Cheatsheet
-
-```bash
-# Check service status and health checks
-skyops status
-
-# View live application logs
-skyops logs -f
-
-# Create a database backup snapshot
-skyops backup
-
-# Restart services
-skyops restart
-```
+Within 30 seconds, your cluster switches to **Healthy (Online)** in SkyOps:
+- Inspect pods, deployments, nodes, logs, and service topology.
+- Triage incidents (`CrashLoopBackOff`, `OOMKilled`, etc.) and approve auto-healing actions.
+- Track FinOps cost allocations and security posture.
+- Manage plans, usage quotas, and Razorpay invoices under **Settings** → **Billing & Usage**.

@@ -57,9 +57,6 @@ interface AuthContextType {
   canViewAuditLogs: boolean;
   isViewer: boolean;
   isAuditor: boolean;
-  authProvider: 'local' | 'firebase';
-  setupRequired: boolean;
-  setupInitialAdmin: (name: string, email: string, pass: string, orgName: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -74,8 +71,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [role, setRole] = useState<Role>('OWNER');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [authProvider, setAuthProvider] = useState<'local' | 'firebase'>('firebase');
-  const [setupRequired, setSetupRequired] = useState(false);
 
   const syncUserWithFirestore = async (
     fbUser: FirebaseUser,
@@ -133,17 +128,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    // 1. Probe server authentication mode (local self-hosted vs hosted firebase)
-    api.getAuthStatus().then((status) => {
-      if (status?.authProvider === 'local') {
-        setAuthProvider('local');
-        setSetupRequired(Boolean(status.setupRequired));
-        refreshSession();
-      }
-    }).catch(() => {
-      // Non-fatal: default to hosted Firebase
-    });
-
     console.info('[SkyOps AuthContext] Initializing Firebase runtime environment:', {
       projectId: resolvedFirebaseConfig.projectId,
       firestoreDatabaseId: resolvedFirebaseConfig.firestoreDatabaseId || '(default)',
@@ -158,17 +142,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await syncUserWithFirestore(fbUser);
         await refreshSession();
       } else {
-        setAuthProvider((current) => {
-          if (current !== 'local') {
-            setUser(null);
-            setCurrentOrg(null);
-            setOrganizations([]);
-            setMembers([]);
-            setRole('VIEWER');
-            setLoading(false);
-          }
-          return current;
-        });
+        setUser(null);
+        setCurrentOrg(null);
+        setOrganizations([]);
+        setMembers([]);
+        setRole('VIEWER');
+        setLoading(false);
       }
     });
 
@@ -239,20 +218,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setError(null);
       setLoading(true);
 
-      // Mode B: Self-Hosted Local Authentication
-      if (authProvider === 'local') {
-        const res = await api.localLogin(email.trim(), pass);
-        if (res && res.user) {
-          setUser(res.user);
-          setCurrentOrg(res.currentOrg || null);
-          setOrganizations(res.organizations || []);
-          setRole(res.role || 'OWNER');
-          await refreshSession();
-          return;
-        }
-      }
-
-      // Mode A: Cloud Firebase Authentication
+      // Cloud Firebase Authentication
       try {
         const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
         if (result.user) {
@@ -284,33 +250,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setError(friendlyMessage);
       throw new Error(friendlyMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const setupInitialAdmin = async (name: string, email: string, pass: string, orgName: string) => {
-    try {
-      setError(null);
-      setLoading(true);
-      const res = await api.setupInitialAdmin({
-        name: name.trim(),
-        email: email.trim(),
-        password: pass,
-        organizationName: orgName.trim()
-      });
-      if (res && res.user) {
-        setUser(res.user);
-        setCurrentOrg(res.currentOrg || null);
-        setOrganizations(res.currentOrg ? [res.currentOrg] : []);
-        setRole('OWNER');
-        setSetupRequired(false);
-        await refreshSession();
-      }
-    } catch (err: any) {
-      const msg = err.message || 'Administrator setup failed';
-      setError(msg);
-      throw new Error(msg);
     } finally {
       setLoading(false);
     }
@@ -386,11 +325,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     try {
-      if (authProvider === 'local') {
-        await api.localLogout();
-      } else {
-        await firebaseSignOut(auth);
-      }
+      await firebaseSignOut(auth);
     } catch (err) {
       console.warn('Sign out notice:', err);
     } finally {
@@ -530,10 +465,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         canManageOrgSettings,
         canViewAuditLogs,
         isViewer,
-        isAuditor,
-        authProvider,
-        setupRequired,
-        setupInitialAdmin
+        isAuditor
       }}
     >
       {children}

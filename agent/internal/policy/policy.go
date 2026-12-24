@@ -22,10 +22,20 @@ var (
 // AllowedActionTypes define strictly typed, safe remediation primitives
 var AllowedActionTypes = map[string]bool{
 	"RestartPod":         true,
+	"DeletePod":          true,
 	"RolloutRestart":     true,
 	"RollbackDeployment": true,
 	"ReplacePodImage":    true,
 	"ScaleDeployment":    true,
+	"ScaleWorkload":      true,
+	"SuspendCronJob":     true,
+	"ResumeCronJob":      true,
+	"TriggerCronJob":     true,
+	"RerunJob":           true,
+	"DeleteJob":          true,
+	"CordonNode":         true,
+	"UncordonNode":       true,
+	"DrainNode":          true,
 }
 
 // PolicyEngine enforces zero-trust security guardrails before any cluster mutation
@@ -74,7 +84,7 @@ func (pe *PolicyEngine) Validate(action *transport.RemediationAction) error {
 
 	// 2. Action type allowlist check
 	if !AllowedActionTypes[actionType] {
-		return fmt.Errorf("%w: %q (allowed: RestartPod, RolloutRestart, RollbackDeployment, ReplacePodImage, ScaleDeployment)", ErrActionNotPermitted, actionType)
+		return fmt.Errorf("%w: %q (allowed: RestartPod, DeletePod, RolloutRestart, RollbackDeployment, ReplacePodImage, ScaleDeployment, ScaleWorkload, SuspendCronJob, ResumeCronJob, TriggerCronJob, RerunJob, DeleteJob, CordonNode, UncordonNode, DrainNode)", ErrActionNotPermitted, actionType)
 	}
 
 	// 3. Expiration check
@@ -85,14 +95,19 @@ func (pe *PolicyEngine) Validate(action *transport.RemediationAction) error {
 		}
 	}
 
-	// 4. Protected namespace check
+	isClusterScoped := actionType == "CordonNode" || actionType == "UncordonNode" || actionType == "DrainNode"
+
+	// 4. Protected namespace check (namespaced resources only)
 	targetNS := strings.ToLower(strings.TrimSpace(action.Target.Namespace))
-	if pe.protectedNamespaces[targetNS] {
+	if !isClusterScoped && targetNS != "" && pe.protectedNamespaces[targetNS] {
 		return fmt.Errorf("%w: namespace %q is protected against automated remediation", ErrProtectedNamespace, action.Target.Namespace)
 	}
 
 	// 5. Basic parameter validation
-	if action.Target.Name == "" || action.Target.Namespace == "" {
+	if action.Target.Name == "" {
+		return fmt.Errorf("%w: target name must be specified", ErrMissingParameters)
+	}
+	if !isClusterScoped && action.Target.Namespace == "" {
 		return fmt.Errorf("%w: target namespace and name must be specified", ErrMissingParameters)
 	}
 
@@ -111,6 +126,10 @@ func (pe *PolicyEngine) Validate(action *transport.RemediationAction) error {
 		if action.Target.Kind != "Pod" && action.Target.Kind != "Deployment" {
 			return fmt.Errorf("%w: RestartPod target kind must be Pod or Deployment", ErrMissingParameters)
 		}
+	case "DeletePod":
+		if strings.ToLower(action.Target.Kind) != "pod" {
+			return fmt.Errorf("%w: DeletePod target kind must be Pod", ErrMissingParameters)
+		}
 	case "RolloutRestart":
 		kind := strings.ToLower(action.Target.Kind)
 		if kind != "deployment" && kind != "statefulset" && kind != "daemonset" {
@@ -126,6 +145,26 @@ func (pe *PolicyEngine) Validate(action *transport.RemediationAction) error {
 		}
 		if action.ProposedValue == "" {
 			return fmt.Errorf("%w: proposed replica count required for ScaleDeployment", ErrMissingParameters)
+		}
+	case "ScaleWorkload":
+		kind := strings.ToLower(action.Target.Kind)
+		if kind != "deployment" && kind != "statefulset" {
+			return fmt.Errorf("%w: ScaleWorkload target kind must be Deployment or StatefulSet", ErrMissingParameters)
+		}
+		if action.ProposedValue == "" {
+			return fmt.Errorf("%w: proposed replica count required for ScaleWorkload", ErrMissingParameters)
+		}
+	case "SuspendCronJob", "ResumeCronJob", "TriggerCronJob":
+		if strings.ToLower(action.Target.Kind) != "cronjob" {
+			return fmt.Errorf("%w: %s target kind must be CronJob", ErrMissingParameters, actionType)
+		}
+	case "RerunJob", "DeleteJob":
+		if strings.ToLower(action.Target.Kind) != "job" {
+			return fmt.Errorf("%w: %s target kind must be Job", ErrMissingParameters, actionType)
+		}
+	case "CordonNode", "UncordonNode", "DrainNode":
+		if strings.ToLower(action.Target.Kind) != "node" {
+			return fmt.Errorf("%w: %s target kind must be Node", ErrMissingParameters, actionType)
 		}
 	}
 

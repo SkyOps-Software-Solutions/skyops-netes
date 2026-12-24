@@ -551,8 +551,8 @@ func (m *Manager) ProcessAction(ctx context.Context, action *transport.Remediati
 		return
 	}
 
-	// Idempotent no-op if already in desired state
-	if prevLiveState == action.ProposedValue {
+	// Idempotent no-op if already in desired state (only when a desired value is explicitly specified)
+	if action.ProposedValue != "" && prevLiveState == action.ProposedValue {
 		_ = sm.Transition(StateSucceeded, "Target already in desired state (no mutation needed)")
 		rec := sm.Record()
 		rec.RuntimeTraces = traces
@@ -894,6 +894,11 @@ func (m *Manager) reportJobState(ctx context.Context, update JobStateUpdate) {
 	}
 	if update.AgentID == "" {
 		update.AgentID = m.cfg.AgentID
+	}
+	if len(update.RuntimeTraces) > 0 {
+		tracesCopy := make([]TraceEntry, len(update.RuntimeTraces))
+		copy(tracesCopy, update.RuntimeTraces)
+		update.RuntimeTraces = tracesCopy
 	}
 
 	// Always buffer update into thread-safe local queue first to guarantee zero loss

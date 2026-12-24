@@ -12,7 +12,9 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func TestStateMachineTransitions(t *testing.T) {
@@ -205,6 +207,30 @@ func TestScaleDeploymentScaleToZeroSafety(t *testing.T) {
 		},
 	}
 	_, _ = fakeClient.AppsV1().Deployments("default").Create(ctx, dep, metav1.CreateOptions{})
+
+	// Simulate Deployment controller reconciling status when spec.replicas is scaled to 0.
+	fakeClient.PrependReactor("get", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		getAction, ok := action.(k8stesting.GetAction)
+		if !ok {
+			return false, nil, nil
+		}
+		obj, err := fakeClient.Tracker().Get(appsv1.SchemeGroupVersion.WithResource("deployments"), getAction.GetNamespace(), getAction.GetName())
+		if err != nil {
+			return true, nil, err
+		}
+		d, ok := obj.(*appsv1.Deployment)
+		if !ok {
+			return true, obj, nil
+		}
+		cloned := d.DeepCopy()
+		if cloned.Spec.Replicas != nil && *cloned.Spec.Replicas == 0 {
+			cloned.Status.Replicas = 0
+			cloned.Status.ReadyReplicas = 0
+			cloned.Status.AvailableReplicas = 0
+			cloned.Status.UpdatedReplicas = 0
+		}
+		return true, cloned, nil
+	})
 
 	cfg := &config.Config{
 		ClusterID:            "cls-test",
